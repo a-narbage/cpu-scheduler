@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>CPU Scheduling</title>
+
+<style>
+    body {
+        font-family: Arial;
+        text-align: center;
+        background: #f0f8ff;
+    }
+
+    .box {
+        display: inline-block;
+        padding: 15px;
+        margin: 5px;
+        border-radius: 8px;
+        color: white;
+        font-weight: bold;
+    }
+
+    table {
+        margin: auto;
+    }
+
+    input, button {
+        margin: 5px;
+        padding: 5px;
+    }
+</style>
+
+</head>
+
+<body>
+
+<h2 id="title">CPU Scheduling</h2>
+
+<label>Number of Processes:</label>
+<input type="number" id="n" value="3">
+
+<br><br>
+<label>Select Algorithm:</label>
+<select id="algo">
+    <option value="fcfs">FCFS</option>
+    <option value="sjf">SJF</option>
+    <option value="rr">Round Robin</option>
+</select>
+
+<br><br>
+<div id="tqBox" style="display:none;">
+    <label>Time Quantum:</label>
+    <input type="number" id="tq" value="2">
+</div>
+
+<button onclick="createTable()">Create Table</button>
+
+<br><br>
+
+<div id="table"></div>
+
+<button onclick="calculate()">Calculate</button>
+
+<p id="result"></p>
+
+<div id="gantt"></div>
+
+<div id="tableOutput"></div>
+
+<script>
+
+function createTable() {
+    let n = document.getElementById("n").value;
+    let output = "<table border='1'><tr><th>Process</th><th>Arrival</th><th>Burst</th></tr>";
+
+for (let i = 0; i < n; i++) {
+    output += "<tr>";
+    output += "<td>P" + (i+1) + "</td>";
+    output += "<td><input id='at" + i + "'></td>";
+    output += "<td><input id='bt" + i + "'></td>";
+    output += "</tr>";
+}
+
+    output += "</table>";
+    document.getElementById("table").innerHTML = output;
+}
+
+function calculate() {
+
+    let algo = document.getElementById("algo").value;
+
+    // ✅ Title update
+    document.getElementById("title").innerHTML = 
+        "CPU Scheduling (" + algo.toUpperCase() + ")";
+
+    let n = document.getElementById("n").value;
+
+    let at = [], bt = [], wt = [], tat = [];
+
+    for (let i = 0; i < n; i++) {
+    at[i] = parseInt(document.getElementById("at"+i).value) || 0;
+    bt[i] = parseInt(document.getElementById("bt"+i).value) || 0;
+}
+
+    let totalWT = 0;
+    let gantt = "";
+    let time = 0;
+
+    let tableHTML = "<h3>Process Table</h3>";
+    tableHTML += "<table border='1'><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Waiting Time</th><th>Turnaround Time</th></tr>";
+
+    let colors = ["#ff6b6b", "#4ecdc4", "#1a535c", "#ffa600", "#6a4c93"];
+
+    // ================= FCFS =================
+    if (algo === "fcfs") {
+
+    let processes = [];
+
+    for (let i = 0; i < n; i++) {
+        processes.push({ id: i+1, at: at[i], bt: bt[i] });
+    }
+
+    processes.sort((a, b) => a.at - b.at);
+
+    let currentTime = 0;
+
+    for (let i = 0; i < n; i++) {
+
+        if (currentTime < processes[i].at) {
+            currentTime = processes[i].at;
+        }
+
+        let wtVal = currentTime - processes[i].at;
+        let tatVal = processes[i].bt + wtVal;
+        totalWT += wtVal;
+
+        tableHTML += `<tr>
+        <td>P${processes[i].id}</td>
+        <td>${processes[i].at}</td>
+        <td>${processes[i].bt}</td>
+        <td>${wtVal}</td>
+        <td>${tatVal}</td>
+        </tr>`;
+
+        gantt += `<div class="box" style="background:${colors[i % colors.length]}">
+        P${processes[i].id}<br>${currentTime}-${currentTime + processes[i].bt}
+        </div>`;
+
+        currentTime += processes[i].bt;
+    }
+}
+
+    // ================= SJF =================
+   else if (algo === "sjf") {
+
+    let processes = [];
+
+    for (let i = 0; i < n; i++) {
+        processes.push({
+            id: i+1,
+            at: at[i],
+            bt: bt[i]
+        });
+    }
+
+    processes.sort((a, b) => a.at - b.at);
+
+    let completed = 0;
+    let currentTime = 0;
+    let isDone = Array(n).fill(false);
+
+    while (completed < n) {
+
+        let idx = -1;
+        let minBT = Infinity;
+
+        for (let i = 0; i < n; i++) {
+            if (processes[i].at <= currentTime && !isDone[i]) {
+                if (processes[i].bt < minBT) {
+                    minBT = processes[i].bt;
+                    idx = i;
+                }
+            }
+        }
+
+        if (idx === -1) {
+            currentTime++;
+            continue;
+        }
+
+        let wtVal = currentTime - processes[idx].at;
+        let tatVal = processes[idx].bt + wtVal;
+        totalWT += wtVal;
+
+        tableHTML += `<tr>
+        <td>P${processes[idx].id}</td>
+        <td>${processes[idx].at}</td>
+        <td>${processes[idx].bt}</td>
+        <td>${wtVal}</td>
+        <td>${tatVal}</td>
+        </tr>`;
+
+        gantt += `<div class="box" style="background:${colors[idx % colors.length]}">
+        P${processes[idx].id}<br>${currentTime}-${currentTime + processes[idx].bt}
+        </div>`;
+
+        currentTime += processes[idx].bt;
+        isDone[idx] = true;
+        completed++;
+    }
+}
+
+    // ================= ROUND ROBIN =================
+   else if (algo === "rr") {
+
+    let tq = parseInt(document.getElementById("tq").value);
+
+    let rem = [...bt];
+    let complete = 0;
+    let t = Math.min(...at);
+
+    let visited = Array(n).fill(false);
+    let queue = [];
+
+    wt.fill(0);
+    tat.fill(0);
+
+    // Push processes that arrive at starting time
+for (let i = 0; i < n; i++) {
+    if (at[i] <= t && !visited[i]) {
+        queue.push(i);
+        visited[i] = true;
+    }
+}
+
+    while (complete < n) {
+
+        if (queue.length === 0) {
+            t++; // wait for next process
+            for (let i = 0; i < n; i++) {
+                if (at[i] <= t && !visited[i]) {
+                    queue.push(i);
+                    visited[i] = true;
+                }
+            }
+            continue;
+        }
+
+        let i = queue.shift();
+
+        if (rem[i] > tq) {
+
+            gantt += `<div class="box" style="background:${colors[i % colors.length]}">
+            P${i+1}<br>${t}-${t+tq}
+            </div>`;
+
+            t += tq;
+            rem[i] -= tq;
+
+        } else {
+
+            gantt += `<div class="box" style="background:${colors[i % colors.length]}">
+            P${i+1}<br>${t}-${t+rem[i]}
+            </div>`;
+
+            t += rem[i];
+            wt[i] = t - bt[i] - at[i];
+            rem[i] = 0;
+            complete++;
+        }
+
+        // Add newly arrived processes
+        for (let j = 0; j < n; j++) {
+            if (at[j] <= t && !visited[j]) {
+                queue.push(j);
+                visited[j] = true;
+            }
+        }
+
+        // Re-add current process if not finished
+        if (rem[i] > 0) {
+            queue.push(i);
+        }
+    }
+
+    // Table
+    for (let i = 0; i < n; i++) {
+        let tatVal = bt[i] + wt[i];
+        totalWT += wt[i];
+
+        tableHTML += `<tr>
+        <td>P${i+1}</td>
+        <td>${at[i]}</td>
+        <td>${bt[i]}</td>
+        <td>${wt[i]}</td>
+        <td>${tatVal}</td>
+        </tr>`;
+    }
+}
+
+    tableHTML += "</table>";
+
+    document.getElementById("result").innerHTML =
+        "Average Waiting Time = " + (totalWT/n).toFixed(2);
+
+    document.getElementById("gantt").innerHTML =
+        "<br><b>Gantt Chart:</b><br>" + gantt;
+
+    document.getElementById("tableOutput").innerHTML = tableHTML;
+}
+
+document.getElementById("algo").addEventListener("change", function() {
+    let algo = this.value;
+
+    if (algo === "rr") {
+        document.getElementById("tqBox").style.display = "block";
+    } else {
+        document.getElementById("tqBox").style.display = "none";
+    }
+});
+
+</script>
+
+</body>
+</html>
